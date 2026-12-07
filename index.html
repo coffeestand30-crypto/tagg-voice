@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>TaGG🎤AI 声の小窓</title>
+<style>
+  :root { --o:#f07c1e; --o2:#ffb064; --ink:#2b2b2b; --mut:#888; --bg:#fff8f1; --line:#f1dcc6; --g:#2fa36b; --r:#d9493d; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { display:flex; align-items:center; gap:8px; padding:12px 14px; background:#fff; border-bottom:1px solid var(--line); }
+  header b { font-size:17px; letter-spacing:.5px; }
+  header b i { font-style:normal; color:var(--o); }
+  header small { display:block; color:var(--mut); font-size:12px; margin-top:2px; }
+  header .grow { flex:1; min-width:0; }
+  .x { border:0; background:#f4ece4; color:#555; border-radius:999px; padding:8px 12px; font-size:13px; }
+  #log { flex:1; overflow:auto; padding:12px 12px 4px; display:flex; flex-direction:column; gap:8px; }
+  .b { max-width:88%; padding:10px 12px; border-radius:16px; line-height:1.6; font-size:15px; white-space:pre-wrap; word-break:break-word; }
+  .b.me { align-self:flex-end; background:var(--o); color:#fff; border-bottom-right-radius:4px; }
+  .b.ai { align-self:flex-start; background:#fff; border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .b.ai.err { border-color:#f3b9b3; background:#fff4f2; }
+  .b .say { display:inline-block; margin-top:6px; border:0; background:#fbeee0; border-radius:999px; padding:4px 10px; font-size:12px; color:#8a5a2b; }
+  .dots i { display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:var(--o2); animation:d 1s infinite; }
+  .dots i:nth-child(2){animation-delay:.15s} .dots i:nth-child(3){animation-delay:.3s}
+  @keyframes d { 0%,80%,100%{opacity:.3;transform:translateY(0)} 40%{opacity:1;transform:translateY(-4px)} }
+  .hint { text-align:center; color:var(--mut); font-size:13px; padding:20px 10px; line-height:1.7; }
+  #panel { background:#fff; border-top:1px solid var(--line); padding:10px 12px 12px; }
+  #live { width:100%; min-height:74px; max-height:30vh; border:2px solid var(--line); border-radius:14px; padding:10px 12px;
+    font-size:16px; line-height:1.6; font-family:inherit; resize:none; background:#fffdfa; color:var(--ink); }
+  #live.on { border-color:var(--o); box-shadow:0 0 0 4px rgba(240,124,30,.15); }
+  #state { font-size:12px; color:var(--mut); min-height:18px; margin:6px 2px; display:flex; align-items:center; gap:6px; }
+  #state .rd { width:9px; height:9px; border-radius:50%; background:var(--r); animation:p 1s infinite; display:none; }
+  #state.on .rd { display:inline-block; }
+  @keyframes p { 50%{opacity:.25} }
+  .row { display:flex; gap:8px; }
+  .btn { flex:1; border:0; border-radius:14px; padding:14px 8px; font-size:16px; font-weight:700; font-family:inherit; }
+  .btn.mic { background:var(--o); color:#fff; font-size:18px; }
+  .btn.mic.on { background:var(--r); }
+  .btn.rec { background:#fff; color:var(--ink); border:2px solid var(--line); }
+  .btn.rec.on { border-color:var(--r); color:var(--r); }
+  .btn.send { background:var(--ink); color:#fff; flex:.7; }
+  .btn:disabled { opacity:.45; }
+  .opts { display:flex; gap:14px; justify-content:center; margin-top:10px; font-size:13px; color:#555; }
+  .opts label { display:flex; align-items:center; gap:5px; }
+  .opts input { width:18px; height:18px; accent-color:var(--o); }
+  .note { font-size:12px; color:var(--mut); text-align:center; margin-top:8px; line-height:1.6; }
+  .warn { background:#fff4e5; border:1px solid #f6cf9b; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.6; margin:10px 12px 0; }
+  .hide { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span style="font-size:24px">🎤</span>
+  <span class="grow"><b>TaGG<i>🎤</i>AI</b><small id="sub">アプリとつないでいます…</small></span>
+  <button class="x" id="close">とじる</button>
+</header>
+<div id="warn" class="warn hide"></div>
+<div id="log"><div class="hint" id="hint">下のオレンジのボタンを押して話してね。<br>話した言葉がそのまま文字になっていくよ。</div></div>
+<div id="panel">
+  <textarea id="live" rows="3" placeholder="ここに話した言葉が出てくるよ（打ってもOK）"></textarea>
+  <div id="state"><span class="rd"></span><span id="stateT">待機中</span></div>
+  <div class="row">
+    <button class="btn mic" id="mic">🎤 押して話す</button>
+    <button class="btn rec" id="rec">⏺ 録音で送る</button>
+    <button class="btn send" id="send">送る</button>
+  </div>
+  <div class="opts" id="opts">
+    <label><input type="checkbox" id="optVoice" checked>声で返事</label>
+    <label><input type="checkbox" id="optLoop">続けて会話</label>
+  </div>
+  <div class="note" id="note">マイクの許可を聞かれたら「許可」を押してね。<br>この小窓には会社のデータは入っていません（アプリとやりとりするだけ）。</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  /* アプリ（GAS）の画面だけを相手にする。GASの画面は *.googleusercontent.com から来る */
+  var APP_ORIGIN_RE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.googleusercontent\.com$/;
+  var $ = function (id) { return document.getElementById(id); };
+  var app = null;            // つながったアプリの origin
+  var mode = 'talk';         // talk=会話 / dict=文字入れ / rec=録音で送る
+  var busy = false;          // AIの返事待ち
+  var listening = false, wantListen = false, rec = null, finals = '', interim = '';
+  var mr = null, mrStream = null, mrChunks = [], mrTimer = null;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var opener = window.opener;
+
+  function toApp(msg) {
+    if (!opener || opener.closed || !app) return false;
+    try { opener.postMessage(msg, app); return true; } catch (e) { return false; }
+  }
+  function setState(t, on) { $('stateT').textContent = t; $('state').classList.toggle('on', !!on); $('live').classList.toggle('on', !!on); }
+  function warn(t) { var w = $('warn'); if (!t) { w.classList.add('hide'); return; } w.textContent = t; w.classList.remove('hide'); }
+  function add(who, text, err) {
+    var h = $('hint'); if (h) h.remove();
+    var d = document.createElement('div'); d.className = 'b ' + who + (err ? ' err' : ''); d.textContent = text;
+    if (who === 'ai' && !err && 'speechSynthesis' in window) {
+      var s = document.createElement('button'); s.className = 'say'; s.textContent = '🔊 もう一回きく';
+      s.onclick = function () { speak(text); }; d.appendChild(document.createElement('br')); d.appendChild(s);
+    }
+    $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; return d;
+  }
+  var waitEl = null;
+  function waiting(on, label) {
+    if (waitEl) { waitEl.remove(); waitEl = null; }
+    busy = !!on; $('send').disabled = busy; $('rec').disabled = busy;
+    if (on) {
+      waitEl = document.createElement('div'); waitEl.className = 'b ai';
+      waitEl.innerHTML = '<span class="dots"><i></i><i></i><i></i></span> ';
+      waitEl.appendChild(document.createTextNode(label || '考え中…'));
+      $('log').appendChild(waitEl); $('log').scrollTop = $('log').scrollHeight;
+    }
+  }
+
+  /* ── 声で返事（読み上げ） ── */
+  var jaVoice = null;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return;
+    var vs = speechSynthesis.getVoices() || [];
+    jaVoice = vs.filter(function (v) { return /^ja/i.test(v.lang); })[0] || null;
+  }
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function unlockSpeech() { // iPhoneは最初の一回をタップの中で鳴らす必要がある
+    try { if ('speechSynthesis' in window && !unlockSpeech.done) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); unlockSpeech.done = true; } } catch (e) { }
+  }
+  function speak(text, then) {
+    if (!('speechSynthesis' in window) || !text) { if (then) then(); return; }
+    try {
+      speechSynthesis.cancel();
+      var clean = String(text).replace(/[#*_`>|]/g, ' ').replace(/https?:\/\/\S+/g, '').slice(0, 1200);
+      var u = new SpeechSynthesisUtterance(clean); u.lang = 'ja-JP'; u.rate = 1.05; if (jaVoice) u.voice = jaVoice;
+      var done = false, fin = function () { if (done) return; done = true; setState('待機中'); if (then) then(); };
+      u.onend = fin; u.onerror = fin; setState('しゃべってる…');
+      speechSynthesis.speak(u);
+      setTimeout(function () { if (!speechSynthesis.speaking) fin(); }, 1500 + clean.length * 220);
+    } catch (e) { if (then) then(); }
+  }
+
+  /* ── 押して話す（その場で文字に） ── */
+  function showLive() { $('live').value = (finals + interim).replace(/^\s+/, ''); $('live').scrollTop = $('live').scrollHeight; toApp({ t: 'live', text: $('live').value }); }
+  function startListen() {
+    if (!SR) { warn('このブラウザは「押して話す」に対応していないよ。「録音で送る」を使ってね（iPhoneはSafari、AndroidはChromeで開くと使える）'); return; }
+    if (listening || busy) return;
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    var cur = $('live').value; finals = cur && !/\s$/.test(cur) ? cur + (mode === 'dict' ? '\n' : ' ') : cur;
+    interim = '';
+    rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = (mode === 'dict'); rec.maxAlternatives = 1;
+    rec.onresult = function (e) {
+      interim = '';
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        var r = e.results[i];
+        if (r.isFinal) finals += r[0].transcript; else interim += r[0].transcript;
+      }
+      showLive();
+    };
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { wantListen = false; warn('マイクが許可されていないよ。アドレス欄の左の🔒（またはaA）→ マイク →「許可」にしてから、もう一回押してね'); }
+      else if (e.error === 'audio-capture') { wantListen = false; warn('マイクが見つからない。ほかのアプリがマイクを使っていないか確かめてね'); }
+      else if (e.error === 'network') { warn('聞き取りの通信がうまくいかなかった。電波のいい所でもう一回ためすか、「録音で送る」を使ってね'); }
+    };
+    rec.onend = function () {
+      listening = false; interim = ''; showLive();
+      if (wantListen && mode === 'dict') { try { rec.start(); listening = true; return; } catch (e) { } } // 文字入れは止めるまで聞き続ける
+      wantListen = false; $('mic').classList.remove('on'); $('mic').textContent = '🎤 押して話す'; setState('待機中');
+      if (mode !== 'dict') { var t = $('live').value.trim(); if (t && !rec._cancel) send(); }
+    };
+    try { rec.start(); listening = true; wantListen = true; warn(''); } catch (e) { warn('マイクを始められなかった：' + e.message); return; }
+    $('mic').classList.add('on'); $('mic').textContent = mode === 'dict' ? '■ 止める' : '■ 止めて送る';
+    setState(mode === 'dict' ? '聞いてる…（止めるまで続くよ）' : '聞いてる…（話し終わると自動で送るよ）', true);
+  }
+  function stopListen() { wantListen = false; if (rec) try { rec.stop(); } catch (e) { } }
+
+  /* ── 録音で送る（AIが聞き取る） ── */
+  function startRec() {
+    if (busy) return;
+    if (!(navigator.mediaDevices && window.MediaRecorder)) { warn('このブラウザは録音に対応していないよ。Safari（iPhone）かChrome（Android・PC）で開いてね'); return; }
+    if (listening) stopListen();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      mrStream = stream; mrChunks = [];
+      var type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+      mr = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) mrChunks.push(e.data); };
+      mr.onstop = function () {
+        clearTimeout(mrTimer); stream.getTracks().forEach(function (t) { t.stop(); });
+        $('rec').classList.remove('on'); $('rec').textContent = '⏺ 録音で送る'; setState('待機中');
+        var blob = new Blob(mrChunks, { type: mr.mimeType || type || 'audio/mp4' }); mr = null;
+        if (blob.size < 2000) { warn('短すぎたよ。もう少し話してね'); return; }
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b64 = String(fr.result).split(',')[1];
+          if (mode === 'dict') { waiting(true, '文字にしてる…'); if (!toApp({ t: 'audio', b64: b64, mime: blob.type, dict: true })) { waiting(false); noApp(); } }
+          else { add('me', '🎙️ 録音を送ったよ'); waiting(true, 'AIが聞き取って考え中…'); if (!toApp({ t: 'audio', b64: b64, mime: blob.type })) { waiting(false); noApp(); } }
+        };
+        fr.readAsDataURL(blob);
+      };
+      mr.start(); warn('');
+      $('rec').classList.add('on'); $('rec').textContent = '■ 止めて送る'; setState('録音中…（最大2分）', true);
+      mrTimer = setTimeout(function () { if (mr && mr.state === 'recording') mr.stop(); }, 120000);
+    }).catch(function () { warn('マイクが許可されていないよ。アドレス欄の左の🔒（またはaA）→ マイク →「許可」にしてから、もう一回押してね'); });
+  }
+
+  /* ── 送る ── */
+  function send() {
+    var t = $('live').value.trim(); if (!t || busy) return;
+    if (mode === 'dict') { toApp({ t: 'final', text: t }); toApp({ t: 'bye' }); setTimeout(function () { window.close(); }, 150); return; }
+    add('me', t); $('live').value = ''; finals = ''; interim = '';
+    if (!toApp({ t: 'final', text: t })) return noApp(t);
+    waiting(true, 'AIが考え中…');
+  }
+  function noApp(t) {
+    warn('アプリとつながっていないので、AIには送れなかった。文字はコピーしたので、アプリに戻って貼り付けてね。');
+    var text = t || $('live').value;
+    try { navigator.clipboard.writeText(text); } catch (e) { }
+  }
+
+  /* ── アプリからの返事 ── */
+  window.addEventListener('message', function (e) {
+    if (!APP_ORIGIN_RE.test(e.origin) || e.source !== opener) return;
+    var m = e.data || {}; if (typeof m !== 'object') return;
+    if (m.t === 'init') {
+      app = e.origin; mode = (m.mode === 'dict' || m.mode === 'rec') ? m.mode : 'talk';
+      $('sub').textContent = m.sub || (mode === 'dict' ? '話した言葉をアプリの入力欄に入れるよ' : 'アプリとつながったよ');
+      if (m.text) { $('live').value = m.text; finals = m.text; }
+      if (mode === 'dict') {
+        $('send').textContent = '入れる'; $('opts').classList.add('hide'); $('rec').textContent = '⏺ 録音して文字に';
+        var h = $('hint'); if (h) h.innerHTML = '押して話すと、言葉がそのまま文字になっていくよ。<br>終わったら「入れる」で、アプリの入力欄に入るよ。';
+      }
+      if (mode === 'rec') { var h2 = $('hint'); if (h2) h2.innerHTML = '「録音で送る」を押して話して、もう一回押すとAIに送るよ。<br>電波が弱いときや長い話のときはこっちが確実。'; }
+      return;
+    }
+    if (m.t === 'answer') {
+      waiting(false);
+      if (m.heard) { var mine = $('log').querySelectorAll('.b.me'); var last = mine[mine.length - 1]; if (last && /録音/.test(last.textContent)) last.textContent = '🎙️ ' + m.heard; }
+      add('ai', m.text || '（返事が空だった）', !!m.err);
+      var loop = $('optLoop').checked && !m.err && mode === 'talk' && !!SR;
+      if ($('optVoice').checked && !m.err) speak(m.text, function () { if (loop) startListen(); });
+      else if (loop) startListen();
+      return;
+    }
+    if (m.t === 'dictText') { waiting(false); $('live').value = ($('live').value ? $('live').value + '\n' : '') + (m.text || ''); finals = $('live').value; showLive(); return; }
+    if (m.t === 'wait') { if (busy) waiting(true, m.text); return; }
+    if (m.t === 'close') { window.close(); }
+  });
+
+  /* ── ボタン ── */
+  $('mic').onclick = function () { unlockSpeech(); if (listening) stopListen(); else startListen(); };
+  $('rec').onclick = function () { unlockSpeech(); if (mr && mr.state === 'recording') mr.stop(); else startRec(); };
+  $('send').onclick = function () { unlockSpeech(); if (listening) { if (rec) rec._cancel = true; stopListen(); } send(); };
+  $('live').addEventListener('input', function () { finals = $('live').value; interim = ''; toApp({ t: 'live', text: $('live').value }); });
+  $('close').onclick = function () { stopListen(); toApp({ t: 'bye' }); window.close(); setTimeout(function () { warn('この画面は閉じてOK。アプリのタブに戻ってね'); }, 300); };
+  window.addEventListener('beforeunload', function () { toApp({ t: 'bye' }); });
+
+  /* ── つなぐ ── */
+  if (!opener) {
+    $('sub').textContent = 'アプリから開くと、AIとつながるよ';
+    warn('アプリの外で開いているので、AIには送れないよ。話した文字は「送る」でコピーされるので、アプリに貼り付けてね。');
+  } else {
+    var tries = 0, hello = setInterval(function () {
+      if (app || tries++ > 40) { clearInterval(hello); if (!app) { $('sub').textContent = 'アプリとつながらなかった'; warn('アプリとつながらなかった。この小窓を閉じて、アプリのボタンからもう一回開いてね。'); } return; }
+      try { opener.postMessage({ t: 'ready' }, '*'); } catch (e) { }
+    }, 250);
+  }
+  if (!SR) $('mic').disabled = true, warn('このブラウザは「押して話す」に対応していないよ。「録音で送る」は使えるよ（iPhoneはSafari、AndroidはChromeで開くと両方使える）');
+})();
+</script>
+</body>
+</html>
