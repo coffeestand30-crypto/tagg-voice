@@ -73,7 +73,7 @@
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     mode = m.mode === 'dict' ? 'dict' : 'talk';
     var cur = String(m.text || ''); finals = cur && !/\s$/.test(cur) ? cur + (mode === 'dict' ? '\n' : ' ') : cur; interim = '';
-    var r = new SR(); rec = r; r.lang = 'ja-JP'; r.interimResults = true; r.continuous = (mode === 'dict');
+    var r = new SR(); rec = r; r.lang = 'ja-JP'; r.interimResults = true; r.continuous = true; // iPhoneは途中で切れやすいので、いつも続けて聞く（だまったら2.5秒でこっちから止める）
     var ended = false;
     r._end = function () {
       if (ended || r !== rec) return; ended = true; clearTimeout(r._wd); clearTimeout(r._idle);
@@ -91,7 +91,7 @@
       else if (e.error === 'audio-capture') { wantListen = false; send({ t: 'err', code: 'mic', text: 'マイクが見つからない。ほかのアプリが使っていないか確かめてね' }); }
       else if (e.error === 'network') send({ t: 'err', code: 'net', text: '聞き取りの通信がうまくいかなかった。もう一回ためしてね' });
     };
-    r.onend = function () { if (r !== rec) return; if (wantListen && mode === 'dict') { try { r.start(); return; } catch (e) { } } r._end(); };
+    r.onend = function () { if (r !== rec) return; if (wantListen) { try { r.start(); return; } catch (e) { } } r._end(); };
     try { r.start(); listening = true; wantListen = true; } catch (e) { return send({ t: 'err', code: 'start', text: 'マイクを始められなかった：' + e.message }); }
     r._idle = setTimeout(function () { if (mode === 'talk' && !(finals + interim).trim()) stop(); }, 12000);
     pill(mode === 'dict' ? '聞いてる…（止めるまで）' : '聞いてる…（だまると送るよ）');
