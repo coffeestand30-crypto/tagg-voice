@@ -238,6 +238,7 @@
       app = e.origin; mode = (m.mode === 'dict' || m.mode === 'rec') ? m.mode : 'talk';
       $('sub').textContent = m.sub || (mode === 'dict' ? '話した言葉をアプリの入力欄に入れるよ' : 'アプリとつながったよ');
       if (m.text) { $('live').value = m.text; finals = m.text; }
+      $('send').textContent = '送る'; $('opts').classList.remove('hide'); $('rec').textContent = '⏺ 録音で送る';
       if (mode === 'dict') {
         $('send').textContent = '入れる'; $('opts').classList.add('hide'); $('rec').textContent = '⏺ 録音して文字に';
         var h = $('hint'); if (h) h.innerHTML = '押して話すと、言葉がそのまま文字になっていくよ。<br>終わったら「入れる」で、アプリの入力欄に入るよ。';
@@ -277,6 +278,14 @@
       try { opener.postMessage({ t: 'ready' }, '*'); } catch (e) { }
     }, 250);
   }
+  // マイクの許可がまだなら、次から聞かれない選び方を教える
+  try {
+    navigator.permissions.query({ name: 'microphone' }).then(function (st) {
+      var tip = function () { $('note').innerHTML = st.state === 'granted' ? 'マイクは許可ずみ。次からは聞かれないよ。<br>この小窓には会社のデータは入っていません。'
+        : 'マイクを聞かれたら<b>「サイトにアクセスしているときは許可」</b>（または「常に許可」）を選ぶと、次から聞かれないよ。<br>「今回のみ」を選ぶと毎回聞かれるよ。'; };
+      tip(); st.onchange = tip;
+    }).catch(function () { });
+  } catch (e) { }
   if (!SR) $('mic').disabled = true, warn('このブラウザは「押して話す」に対応していないよ。「録音で送る」は使えるよ（iPhoneはSafari、AndroidはChromeで開くと両方使える）');
 })();
 </script>
