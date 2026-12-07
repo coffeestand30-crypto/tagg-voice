@@ -111,7 +111,8 @@
       waitEl.innerHTML = '<span class="dots"><i></i><i></i><i></i></span> ';
       waitEl.appendChild(document.createTextNode(label || '考え中…'));
       $('log').appendChild(waitEl); $('log').scrollTop = $('log').scrollHeight;
-    }
+      clearTimeout(waiting._t); waiting._t = setTimeout(function () { if (busy) { waiting(false); add('ai', '返事が来なかった。アプリのタブが開いたままか確かめて、もう一回送ってね', true); } }, 90000);
+    } else clearTimeout(waiting._t);
   }
 
   /* ── 声で返事（読み上げ） ── */
@@ -160,17 +161,31 @@
       else if (e.error === 'audio-capture') { wantListen = false; warn('マイクが見つからない。ほかのアプリがマイクを使っていないか確かめてね'); }
       else if (e.error === 'network') { warn('聞き取りの通信がうまくいかなかった。電波のいい所でもう一回ためすか、「録音で送る」を使ってね'); }
     };
-    rec.onend = function () {
-      listening = false; interim = ''; showLive();
-      if (wantListen && mode === 'dict') { try { rec.start(); listening = true; return; } catch (e) { } } // 文字入れは止めるまで聞き続ける
+    var me = rec, ended = false;
+    rec._end = function () { // 終わりの処理は1回だけ（Androidは止めても onend が来ないことがあるので、こっちから呼ぶ）
+      if (ended || me !== rec) return; ended = true; clearTimeout(me._wd); clearTimeout(me._idle);
+      listening = false; finals += interim; interim = ''; showLive(); // 途中の文字も捨てない
       wantListen = false; $('mic').classList.remove('on'); $('mic').textContent = '🎤 押して話す'; setState('待機中');
-      if (mode !== 'dict') { var t = $('live').value.trim(); if (t && !rec._cancel) send(); }
+      if (mode !== 'dict') { var t = $('live').value.trim(); if (t && !me._cancel) send(); }
     };
+    rec.onend = function () {
+      if (me !== rec) return;
+      if (wantListen && mode === 'dict') { try { rec.start(); return; } catch (e) { } } // 文字入れは止めるまで聞き続ける
+      rec._end();
+    };
+    var bump = rec.onresult; rec.onresult = function (e) { bump(e); clearTimeout(me._idle); if (mode !== 'dict') me._idle = setTimeout(function () { stopListen(); }, 2500); };
     try { rec.start(); listening = true; wantListen = true; warn(''); } catch (e) { warn('マイクを始められなかった：' + e.message); return; }
+    me._idle = setTimeout(function () { if (mode !== 'dict' && !$('live').value.trim()) stopListen(); }, 12000); // 何も聞こえないまま12秒
     $('mic').classList.add('on'); $('mic').textContent = mode === 'dict' ? '■ 止める' : '■ 止めて送る';
     setState(mode === 'dict' ? '聞いてる…（止めるまで続くよ）' : '聞いてる…（話し終わると自動で送るよ）', true);
   }
-  function stopListen() { wantListen = false; if (rec) try { rec.stop(); } catch (e) { } }
+  function stopListen() {
+    wantListen = false; var r = rec; if (!r) return;
+    setState('止めてる…');
+    try { r.stop(); } catch (e) { }
+    clearTimeout(r._wd);
+    r._wd = setTimeout(function () { try { r.abort(); } catch (e) { } if (r._end) r._end(); }, 1200); // 1.2秒で止まらなければ、こっちで止める
+  }
 
   /* ── 録音で送る（AIが聞き取る） ── */
   function startRec() {
