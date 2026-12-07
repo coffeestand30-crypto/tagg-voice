@@ -48,7 +48,7 @@
 
   // アプリのアドレス：?app= で来たら覚える（決まった形のアドレスだけ）
   var q = new URLSearchParams(location.search), url = q.get('app') || '';
-  if (url && APP_RE.test(url)) { try { localStorage.setItem(KEY, url); } catch (e) { } history.replaceState(null, '', location.pathname); }
+  if (url && APP_RE.test(url)) { try { localStorage.setItem(KEY, url); } catch (e) { } } // アドレスはURLに残す（iPhoneのホーム画面は覚えた中身を引きつがないため）
   else { try { url = localStorage.getItem(KEY) || ''; } catch (e) { url = ''; } }
   if (!APP_RE.test(url)) { $('setup').classList.add('on'); $('app').style.display = 'none'; return; }
   var go = q.get('go'); $('app').src = url + (go && /^[a-z]+$/.test(go) ? '?go=' + go : '');

@@ -1,7 +1,6 @@
 {
   "name": "TaGGLink",
   "short_name": "TaGGLink",
-  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fff8f1",
